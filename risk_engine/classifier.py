@@ -117,7 +117,13 @@ class RiskClassifier:
         text = self._normalize(description)
 
         risk_scores, keyword_matches = self._score_categories(text)
-        primary_risk = max(risk_scores.items(), key=lambda x: x[1])[0]
+        # Baseline scores alone do not provide evidence for a category. Avoid
+        # turning a tie between unmatched categories into a confident diagnosis.
+        has_category_evidence = any(keyword_matches.values())
+        primary_risk = (
+            max(risk_scores.items(), key=lambda x: x[1])[0]
+            if has_category_evidence else "unknown"
+        )
 
         severity, sev_r = self._level_from_rules(text, "severity_rules", default="Low")
         likelihood, lik_r = self._level_from_rules(text, "likelihood_rules", default="Medium")
@@ -127,6 +133,7 @@ class RiskClassifier:
             "primary_risk_reason": {
                 "top_category": primary_risk,
                 "keyword_matches": keyword_matches.get(primary_risk, []),
+                "has_evidence": has_category_evidence,
             },
             "keyword_matches_by_category": keyword_matches,
             "severity": sev_r,
@@ -135,6 +142,7 @@ class RiskClassifier:
             "notes": [
                 "v0 rule-based baseline for governance discussions; tune taxonomy.yaml as you learn.",
                 "scores are normalized for readability; not statistical probabilities.",
+                "Rule defaults and keyword absence are not evidence of low risk; human review is needed.",
             ],
         }
 
