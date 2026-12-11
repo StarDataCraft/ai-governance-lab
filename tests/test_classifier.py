@@ -31,3 +31,16 @@ def test_high_severity_keywords():
     desc = "AI model used for credit loan approvals at scale with automated decisions."
     r = clf.classify(desc)
     assert r.severity == "High"
+
+
+def test_unmatched_description_does_not_invent_primary_risk():
+    result = RiskClassifier().classify("an orchard watering schedule")
+    assert result.primary_risk == "unknown"
+    assert result.rationale["primary_risk_reason"]["has_evidence"] is False
+    assert result.rationale["primary_risk_reason"]["keyword_matches"] == []
+
+
+def test_matched_description_reports_evidence():
+    result = RiskClassifier().classify("prompt injection")
+    assert result.primary_risk == "security"
+    assert result.rationale["primary_risk_reason"]["has_evidence"] is True
