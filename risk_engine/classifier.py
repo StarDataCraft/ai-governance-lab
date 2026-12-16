@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
+import re
 from pathlib import Path
 from typing import Dict, List, Any, Tuple
 
@@ -15,6 +17,17 @@ class RiskResult:
     likelihood: str
     detectability: str
     rationale: Dict[str, Any]
+
+
+@lru_cache(maxsize=512)
+def _phrase(term: str) -> re.Pattern:
+    """Match a literal phrase delimited by non-word characters.
+
+    Spaces within a rule also accept a single hyphen. Explicit punctuation in
+    custom rules such as C++ remains literal.
+    """
+    escaped = r"(?: |-)".join(re.escape(token) for token in term.lower().split())
+    return re.compile(r"(?<!\w)" + escaped + r"(?!\w)")
 
 
 class RiskClassifier:
@@ -46,6 +59,11 @@ class RiskClassifier:
     def _normalize(text: str) -> str:
         return " ".join(text.lower().split())
 
+    def _matches(self, text: str, keyword: str) -> bool:
+        variants = self.taxonomy.get("keyword_variants", {}).get(keyword, [])
+        return any(term.strip() and _phrase(term).search(text)
+                   for term in (keyword, *variants))
+
     def _score_categories(self, text: str) -> Tuple[Dict[str, float], Dict[str, List[str]]]:
         cfg = self.taxonomy.get("scoring", {})
         base = float(cfg.get("base_score", 0.10))
@@ -57,7 +75,7 @@ class RiskClassifier:
 
         for key, cat in self.taxonomy["risk_categories"].items():
             kws = cat.get("keywords", []) or []
-            matched = [kw for kw in kws if kw in text]
+            matched = [kw for kw in kws if self._matches(text, kw)]
             matches[key] = matched
 
             s = base + hit * len(matched)
@@ -78,9 +96,9 @@ class RiskClassifier:
         mid = rules.get("medium_if_contains_any", []) or []
         low = rules.get("low_if_contains_any", []) or []
 
-        hit_hi = [x for x in hi if x in text]
-        hit_mid = [x for x in mid if x in text]
-        hit_low = [x for x in low if x in text]
+        hit_hi = [x for x in hi if self._matches(text, x)]
+        hit_mid = [x for x in mid if self._matches(text, x)]
+        hit_low = [x for x in low if self._matches(text, x)]
 
         if hit_hi:
             level = "High"
@@ -106,8 +124,8 @@ class RiskClassifier:
 
         Returns:
             RiskResult with:
-              - primary_risk: highest scoring category key
-              - risk_scores: normalized probability-like scores
+              - primary_risk: highest scoring category key or unknown
+              - risk_scores: normalized rule weights
               - severity/likelihood/detectability: Low/Medium/High labels
               - rationale: matched keywords and rules fired
         """
