@@ -125,3 +125,25 @@ detectability_rules:
   medium_if_contains_any:
     - "some logging"
     - "manual review"
+
+# Only listed variants share a rule. Each canonical keyword counts at most once.
+keyword_variants:
+  regulator: [regulators]
+  audit: [audits, auditing, audited, auditor, auditors]
+  financial regulation: [financial regulations]
+  bias: [biases, biased]
+  explain: [explains, explained, explaining]
+  protected group: [protected groups]
+  incident: [incidents]
+  outage: [outages]
+  sla: [slas]
+  fallback: [fallbacks]
+  human review: [human reviews]
+  runbook: [runbooks]
+  prompt injection: [prompt injections]
+  brand: [brands]
+  loan: [loans]
+  diagnosis: [diagnoses]
+  biometric: [biometrics]
+  customer: [customers]
+  ranking: [rankings]
